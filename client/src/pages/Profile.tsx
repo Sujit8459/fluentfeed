@@ -19,6 +19,7 @@ import type {
 
 const EMPTY_FORM: ProfileInput = {
   name: "",
+  username: "",
   englishLevel: "Intermediate",
   learningGoal: "IELTS",
   nativeLanguage: "",
@@ -54,7 +55,12 @@ export function Profile() {
       .then((profile) => {
         if (cancelled) return;
 
-        const { id, createdAt, updatedAt, ...rest } = profile;
+        const {
+          id: _id,
+          createdAt: _createdAt,
+          updatedAt: _updatedAt,
+          ...rest
+        } = profile;
 
         setForm(rest);
         setLoadStatus("ready");
@@ -73,6 +79,10 @@ export function Profile() {
 
     if (!form.name.trim()) {
       next.name = "Name is required.";
+    }
+
+    if (!/^@[a-z0-9_]{3,29}$/.test(form.username.trim().toLowerCase())) {
+      next.username = "Use @ followed by 3-29 lowercase letters, numbers, or underscores.";
     }
 
     if (!form.nativeLanguage.trim()) {
@@ -194,6 +204,18 @@ export function Profile() {
                 })
               }
               placeholder="e.g. Sujit Nagawade"
+            />
+          </Field>
+
+          <Field label="Username" htmlFor="username" hint="Your unique public handle" error={errors.username}>
+            <Input
+              id="username"
+              value={form.username}
+              error={!!errors.username}
+              onChange={(e) => setForm({ ...form, username: e.target.value.toLowerCase() })}
+              placeholder="e.g. @sujit_4821"
+              maxLength={30}
+              autoCapitalize="none"
             />
           </Field>
 

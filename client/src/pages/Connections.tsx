@@ -17,7 +17,7 @@ interface ConnectionsData {
 }
 
 export function Connections() {
-  const { userId } = useCurrentUserId();
+  const { userId, setUserId } = useCurrentUserId();
   const navigate = useNavigate();
   const { show } = useToast();
 
@@ -32,10 +32,16 @@ export function Connections() {
       const result = await api.getConnections(userId);
       setData(result);
       setStatus("ready");
-    } catch {
+    } catch (err) {
+      if (err instanceof ApiRequestError && err.status === 404) {
+        setUserId(null);
+        show("error", "Your saved profile is no longer available. Please create a new one.");
+        navigate("/profile", { replace: true });
+        return;
+      }
       setStatus("error");
     }
-  }, [userId]);
+  }, [userId, navigate, setUserId, show]);
 
   useEffect(() => {
     if (!userId) {

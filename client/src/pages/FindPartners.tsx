@@ -11,7 +11,7 @@ import type { MatchResult, PartnerFilters, ConnectionStatus } from "../types";
 type Status = "loading" | "ready" | "error";
 
 export function FindPartners() {
-  const { userId } = useCurrentUserId();
+  const { userId, setUserId } = useCurrentUserId();
   const navigate = useNavigate();
   const { show } = useToast();
 
@@ -45,10 +45,16 @@ export function FindPartners() {
       });
       setConnectionStates(states);
       setStatus("ready");
-    } catch {
+    } catch (err) {
+      if (err instanceof ApiRequestError && err.status === 404) {
+        setUserId(null);
+        show("error", "Your saved profile is no longer available. Please create a new one.");
+        navigate("/profile", { replace: true });
+        return;
+      }
       setStatus("error");
     }
-  }, [userId, filters]);
+  }, [userId, filters, navigate, setUserId, show]);
 
   useEffect(() => {
     if (!userId) {

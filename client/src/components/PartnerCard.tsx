@@ -21,6 +21,7 @@ export function PartnerCard({ match, connectionState = "none", connecting, onCon
         <Avatar name={user.name} />
         <div className="min-w-0 flex-1">
           <h3 className="truncate font-heading text-[15px] font-semibold text-text">{user.name}</h3>
+          <p className="truncate text-xs text-primary">{user.username}</p>
           <p className="mt-0.5 flex items-center gap-1 text-xs text-muted">
             <MapPin className="h-3 w-3" /> {user.country}
           </p>

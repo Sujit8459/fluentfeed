@@ -8,10 +8,10 @@ export async function createProfile(req: Request, res: Response) {
   const data = profileSchema.parse(req.body);
 
   const result = await pool.query(
-    `INSERT INTO users (name, english_level, learning_goal, native_language, country, preferred_time, bio)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
+    `INSERT INTO users (name, username, english_level, learning_goal, native_language, country, preferred_time, bio)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
      RETURNING *`,
-    [data.name, data.englishLevel, data.learningGoal, data.nativeLanguage, data.country, data.preferredTime, data.bio]
+    [data.name, data.username, data.englishLevel, data.learningGoal, data.nativeLanguage, data.country, data.preferredTime, data.bio]
   );
 
   res.status(201).json(toUserDto(result.rows[0]));
@@ -34,6 +34,7 @@ export async function updateProfile(req: Request, res: Response) {
 
   const fieldMap: Record<string, string> = {
     name: "name",
+    username: "username",
     englishLevel: "english_level",
     learningGoal: "learning_goal",
     nativeLanguage: "native_language",

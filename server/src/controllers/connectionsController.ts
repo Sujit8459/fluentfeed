@@ -7,10 +7,10 @@ import { ApiError } from "../middleware/errorHandler.js";
 const SELECT_WITH_USERS = `
   SELECT
     c.*,
-    s.name AS sender_name, s.english_level AS sender_english_level, s.learning_goal AS sender_learning_goal,
+    s.name AS sender_name, s.username AS sender_username, s.english_level AS sender_english_level, s.learning_goal AS sender_learning_goal,
     s.native_language AS sender_native_language, s.country AS sender_country,
     s.preferred_time AS sender_preferred_time, s.bio AS sender_bio,
-    r.name AS receiver_name, r.english_level AS receiver_english_level, r.learning_goal AS receiver_learning_goal,
+    r.name AS receiver_name, r.username AS receiver_username, r.english_level AS receiver_english_level, r.learning_goal AS receiver_learning_goal,
     r.native_language AS receiver_native_language, r.country AS receiver_country,
     r.preferred_time AS receiver_preferred_time, r.bio AS receiver_bio
   FROM connections c

@@ -2,6 +2,7 @@ export function toUserDto(row: any) {
   return {
     id: row.id,
     name: row.name,
+    username: row.username,
     englishLevel: row.english_level,
     learningGoal: row.learning_goal,
     nativeLanguage: row.native_language,
@@ -26,6 +27,7 @@ export function toConnectionDto(row: any) {
           sender: {
             id: row.sender_id,
             name: row.sender_name,
+            username: row.sender_username,
             englishLevel: row.sender_english_level,
             learningGoal: row.sender_learning_goal,
             nativeLanguage: row.sender_native_language,
@@ -40,6 +42,7 @@ export function toConnectionDto(row: any) {
           receiver: {
             id: row.receiver_id,
             name: row.receiver_name,
+            username: row.receiver_username,
             englishLevel: row.receiver_english_level,
             learningGoal: row.receiver_learning_goal,
             nativeLanguage: row.receiver_native_language,

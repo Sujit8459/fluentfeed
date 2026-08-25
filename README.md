@@ -1,230 +1,205 @@
-# FluentFeed — Practice Partners
+# FluentFeed
 
-A working prototype of FluentFeed's practice-partner matching product. Learners create an English
-profile, get ranked against other learners with a transparent match score, send connection
-requests, and once connected, get a randomly assigned daily practice mission.
+## 1. Project Overview
 
-## Features
+FluentFeed is a web application for English learners who want to find compatible speaking partners
+and practice together. It addresses the difficulty of finding a suitable partner and starting a
+focused conversation by combining profile-based matching, connection requests, shared practice
+topics, and short voice calls in one workflow.
 
-- Profile creation and editing (name, level, goal, native language, country, preferred time, bio)
-- Backend-computed **Top 5 matches**, ranked by a weighted compatibility score with visible reasons
-- Server-side filtering by English level, learning goal, country, and preferred time
-- Connection requests: send, accept, reject — with duplicate and self-connection prevention
-- Incoming / Outgoing / Connected views
-- Connected-partner recap screen with a compatibility summary
-- Practice Mission: a random discussion topic (5-minute prompt) per connection, with a shuffle
-- Polished loading, empty, and error states throughout (no browser alerts)
-- Fully responsive, mobile-first layout
+## 2. Features
 
-## Tech Stack
+- Create and edit a learner profile with English level, learning goal, native language, country,
+  preferred time, username, and bio.
+- Find ranked practice partners using compatibility filters and match reasons.
+- Send, accept, reject, and view connection requests.
+- Start practice missions for accepted connections with one shared topic per attempt.
+- Make voice-only practice calls with mute, answer, decline, end-call, and timeout behavior.
+- Receive incoming practice calls anywhere in the application.
+- Enforce one waiting or active call per user and report busy users to additional callers.
 
-**Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, React Router, lucide-react
-**Backend:** Node.js, Express, TypeScript, Zod (validation)
-**Database:** PostgreSQL (`pg` driver, no ORM — raw parameterized SQL)
+## 3. Tech Stack
 
-No authentication is implemented. The assignment scope doesn't require login/signup: a profile is
-created once and its id is kept in the browser's `localStorage` as the "current user" for the
-session — this is a deliberate simplification, not an oversight (see Assumptions below).
+- Frontend: React 19, TypeScript, Vite, React Router, Tailwind CSS, and lucide-react.
+- Backend: Node.js, Express, TypeScript, Zod, and Socket.IO.
+- Database: PostgreSQL using the `pg` driver and parameterized SQL.
+- Calling: WebRTC audio with Socket.IO for realtime notifications and signaling.
 
-## Architecture
+## 4. Project Structure
 
-```
-fluentfeed/
-├── client/                  Vite + React + TS frontend
-│   └── src/
-│       ├── components/      Navbar, PartnerCard, ConnectionCard, MissionCard, MatchScore,
-│       │   └── ui/          Toast, FilterBar + Button, Badge, FormControls, primitives, States
-│       ├── pages/            Landing, Profile, FindPartners, Connections,
-│       │                     ConnectedPartner, PracticeMission
-│       ├── services/api.ts  Typed fetch wrapper around the Express API
-│       ├── hooks/            useCurrentUserId (localStorage-backed identity)
-│       ├── types/            Shared TS types mirroring the API contract
-│       └── utils/            constants, matching-display helper, mission topic list, cn()
-└── server/                  Express + TS backend
-    └── src/
-        ├── db/               pool.ts, schema.sql, seed.ts, runSchema.ts
-        ├── services/matching.ts   Pure scoring/ranking logic (unit-testable, no I/O)
-        ├── controllers/      profile, users, matches, connections
-        ├── routes/           one file per resource, thin — controllers hold logic
-        ├── middleware/       asyncHandler + centralized errorHandler (Zod, Postgres, ApiError)
-        └── utils/            DB-row → API-DTO mappers, Zod schemas
+```text
+client/
+  src/
+    components/  Application, calling, and shared UI
+    hooks/       Browser identity hook
+    pages/       Routed application screens
+    services/    Typed HTTP client
+    types/       Client API and domain types
+    utils/       Compatibility and shared helpers
+server/
+  src/
+    controllers/ Request handlers
+    db/          Schema, migrations, pool, and seed script
+    middleware/  Async and error handling
+    routes/      Express routes
+    services/    Matching, practice state, and realtime notifications
+    utils/       Database mapping and validation
+    app.ts       Express application
+    server.ts    HTTP and Socket.IO entry point
 ```
 
-The matching algorithm lives **only** on the backend (`server/src/services/matching.ts`). The
-frontend never re-derives who is a "match" — it only re-derives a *display* compatibility recap
-for the already-connected-partner screen, using the same weights, purely for showing "why you're
-compatible" after the match already happened server-side.
+## 5. Prerequisites
 
-## Database Schema
+- Node.js 18 or newer.
+- PostgreSQL-compatible database, with Neon used for the development database.
+- npm and a configured database connection string.
+- A modern browser with microphone support for voice calls.
 
-**`users`**
+## 6. Environment Variables
 
-| column           | type          | constraints                                             |
-|------------------|---------------|----------------------------------------------------------|
-| id               | uuid          | PK, `gen_random_uuid()`                                  |
-| name             | varchar(80)   | NOT NULL                                                  |
-| english_level    | varchar(20)   | NOT NULL, CHECK IN (Beginner, Intermediate, Advanced)     |
-| learning_goal    | varchar(40)   | NOT NULL, CHECK IN (IELTS, TOEFL, Job Interview, Daily Communication, Business English) |
-| native_language  | varchar(60)   | NOT NULL                                                  |
-| country          | varchar(60)   | NOT NULL                                                  |
-| preferred_time   | varchar(20)   | NOT NULL, CHECK IN (Morning, Afternoon, Evening, Night)   |
-| bio              | varchar(280)  | NOT NULL DEFAULT ''                                       |
-| created_at       | timestamptz   | NOT NULL DEFAULT now()                                    |
-| updated_at       | timestamptz   | NOT NULL DEFAULT now(), auto-updated via trigger           |
+Create `server/.env` locally. Use a development or test database and never commit credentials.
 
-Indexes on `english_level`, `learning_goal`, `country`, `preferred_time` (all filterable columns).
-
-**`connections`**
-
-| column       | type        | constraints                                          |
-|--------------|-------------|-------------------------------------------------------|
-| id           | uuid        | PK, `gen_random_uuid()`                                |
-| sender_id    | uuid        | NOT NULL, FK → users(id) ON DELETE CASCADE             |
-| receiver_id  | uuid        | NOT NULL, FK → users(id) ON DELETE CASCADE             |
-| status       | varchar(10) | NOT NULL DEFAULT 'pending', CHECK IN (pending, accepted, rejected) |
-| created_at   | timestamptz | NOT NULL DEFAULT now()                                 |
-| updated_at   | timestamptz | NOT NULL DEFAULT now(), auto-updated via trigger        |
-
-- `CHECK (sender_id <> receiver_id)` blocks self-connections at the DB level.
-- A **unique index on `(LEAST(sender_id, receiver_id), GREATEST(sender_id, receiver_id))`** blocks
-  duplicate requests in *either* direction — Rahul → Priya and Priya → Rahul collide on the same row.
-- Indexes on `sender_id`, `receiver_id`, `status`.
-
-## Matching Algorithm
-
-Implemented in `server/src/services/matching.ts`, called from `GET /api/matches/:userId`.
-
-```
-score = 0
-if learningGoal matches:   score += 40
-if englishLevel matches:   score += 25
-if preferredTime matches:  score += 20
-if country matches:        score += 10
-if nativeLanguage matches: score += 5
-```
-
-Maximum score: 100. The current user is excluded from their own candidate pool. Candidates are
-sorted descending by score. With no filters applied, the top 5 are returned. When any filter
-(level / goal / country / time) is active, all matching candidates are returned, still sorted by
-score — filtering narrows the candidate pool, not the ranking logic. Each result also includes a
-`reasons` array (label + points) so the UI can render "Same learning goal", "Same English level",
-etc. without re-deriving anything.
-
-This is called **"Match Score"** throughout the product — never "AI Match" or "Vector Match" —
-since it's a deterministic rule-based score, not a model output.
-
-## API Documentation
-
-Base URL: `/api`
-
-| Method | Path                    | Description                                                   |
-|--------|--------------------------|----------------------------------------------------------------|
-| GET    | `/health`                | Liveness check                                                 |
-| POST   | `/profile`                | Create a profile. Body: `ProfileInput`. Returns `201`.         |
-| GET    | `/profile/:id`            | Fetch one profile.                                              |
-| PUT    | `/profile/:id`            | Partial update. Body: any subset of `ProfileInput`.             |
-| GET    | `/users`                  | List users. Query: `englishLevel, learningGoal, country, preferredTime, excludeId`. |
-| GET    | `/matches/:userId`        | Top-5 (or all, if filtered) ranked matches for a user. Same query filters as `/users`. |
-| POST   | `/connections`            | Send a request. Body: `{ senderId, receiverId }`.               |
-| GET    | `/connections/:userId`    | Returns `{ incoming, outgoing, connected }` for that user.      |
-| PUT    | `/connections/:id`        | Body: `{ status: "accepted" \| "rejected" }`. Only valid from `pending`. |
-
-**Error format** (all non-2xx responses):
-```json
-{ "error": "conflict", "message": "A connection request already exists between these users." }
-```
-
-| Status | error code             | When                                              |
-|--------|-------------------------|----------------------------------------------------|
-| 400    | validation_error        | Zod schema failed (missing/invalid field)          |
-| 400    | self_connection          | senderId === receiverId                            |
-| 404    | not_found                | Profile / user / connection doesn't exist          |
-| 409    | conflict                 | Duplicate connection request (either direction)     |
-| 409    | invalid_state             | Trying to accept/reject an already-resolved request |
-| 500    | internal_error            | Unexpected server error                            |
-
-## Environment Variables
-
-`server/.env` (see `server/.env.example`):
-
-```
+```text
 PORT=4000
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/fluentfeed
+DATABASE_URL=<development-or-test-postgresql-connection-string>
 CLIENT_ORIGIN=http://localhost:5173
+FLUENTFEED_SEED_ENV=development
 ```
 
-## Local Setup
+The client uses the Vite proxy for API requests. Set `VITE_SOCKET_URL` only when Socket.IO is not
+served at `http://localhost:4000`.
 
-**Prerequisites:** Node.js 18+, PostgreSQL 14+ running locally.
+## 7. Installation & Setup
+
+Install dependencies:
 
 ```bash
-# 1. Database
-createdb fluentfeed
-
-# 2. Backend
 cd server
 npm install
-cp .env.example .env         # edit DATABASE_URL if needed
-npm run db:schema            # applies schema.sql
-npm run db:seed              # inserts 10 realistic seed users
-npm run dev                  # http://localhost:4000
-
-# 3. Frontend (new terminal)
-cd client
+cd ../client
 npm install
-npm run dev                  # http://localhost:5173, proxies /api to :4000
 ```
 
-Open `http://localhost:5173`, click **Create Profile**, fill it in, then **Find My Practice
-Partner**. Vite's dev proxy forwards every `/api/*` request to the Express server, so no CORS
-configuration is needed locally beyond what's already in `app.ts`.
+Configure `server/.env`, then apply the database schema from `server/`:
 
-## Seed Data
+```bash
+cd server
+npm run db:schema
+npm run db:practice
+```
 
-`npm run db:seed` (inside `server/`) truncates and re-inserts 10 realistic learners spanning
-India, Brazil, Japan, Germany, Vietnam, Mexico, Turkey, South Korea, Nigeria — enough overlap
-across goal/level/time/country/language to produce a real distribution of match scores (verified
-scores from 0 up to 100 in testing, not just 0-or-100 clusters).
+For an older database that needs the username migration, run `npm run db:users` before seeding.
+Seed the development database with:
 
-## Testing
+```bash
+npm run db:seed
+```
 
-The backend was tested end-to-end with a real PostgreSQL database via `curl`, not just written and
-assumed correct. See the Test Report below for the full pass/fail list, including a real bug that
-was found (`operator does not exist: uuid = text` — bare string params being compared against
-`uuid` columns) and fixed with explicit `::uuid` casts before retesting.
+## 8. Running the Project
 
-The full user journey (create profile → view top-5 matches with correct scores → send connection →
-receiver sees it as incoming → accept → both sides see it as connected → compatibility recap →
-practice mission resolves the correct partner) was re-verified end-to-end through the same
-`/api/*` path the browser uses (via the Vite dev proxy), not just against the raw backend port.
+### Server
 
-No automated headless-browser UI test was run in this environment (no network access to download a
-browser binary in the sandbox this was built in) — the component code was verified via a clean
-TypeScript build (`tsc -b`), a clean production bundle (`vite build`), and confirmation that every
-custom Tailwind design-token class referenced in components actually compiles to real CSS. A
-manual click-through in your own browser is still worth doing before submission.
+```bash
+cd server
+npm run dev
+```
 
-## Assumptions
+The API and Socket.IO server listen on `http://localhost:4000` by default. Use `npm run build` to
+compile the server and `npm start` to run the compiled output.
 
-- No authentication: the assignment states login/signup isn't required, so "current user" is
-  whichever profile id is stored in the browser's `localStorage` after profile creation.
-- "Top 5" applies when no filters are active; once a filter is applied, all matching candidates are
-  shown (still score-sorted), since a hard 5-cap would hide relevant filtered results.
-- Practice Mission topics are a static predefined list (per the spec) and don't need a database
-  table — the current topic per connection is kept in `sessionStorage`, since it's ephemeral UI
-  state, not a durable business record.
-- A connection is treated as one relationship regardless of who initiated it — the unique index
-  prevents both directions, matching "prevent duplicate requests" in the spec.
-- Bio is capped at 280 characters (a reasonable short-bio limit; not specified in the assignment).
+### Client
 
-## What I'd Improve With More Time
+In a second terminal:
 
-- Automated tests (Vitest for the matching service's pure logic, Supertest for the API routes)
-  instead of manual curl-driven verification.
-- Real-browser E2E tests (Playwright) — blocked in this build environment by network access, but
-  should run in any normal CI setup.
-- Pagination on `/users` and `/matches` for larger datasets.
-- Optimistic UI updates on connect/accept/reject instead of a full refetch.
-- A lightweight rate limit on `POST /connections` to prevent spam requests.
-- Replacing the `localStorage`-only identity with a minimal magic-link or session mechanism if this
-  ever needed to work across devices.
+```bash
+cd client
+npm run dev
+```
+
+Open `http://localhost:5173` in a browser.
+
+## 9. Database Seed
+
+`npm run db:seed` runs from `server/` and recreates ten dummy learner users. The users have unique
+UUIDs and usernames and cover different English levels, learning goals, native languages,
+countries, preferred times, and bios. They are ordinary database rows and can be used to test
+matching, connections, incoming calls, busy behavior, and practice sessions.
+
+The seed removes existing development/test users and connections before inserting the dummy users.
+It runs only when `FLUENTFEED_SEED_ENV=development` or `FLUENTFEED_SEED_ENV=test` is set. If the
+variable is missing or has another value, the script refuses to run before changing the database.
+It must never be pointed at a production database.
+
+## 10. API Overview
+
+All REST endpoints use the `/api` prefix.
+
+### System
+
+- `GET /api/health` - Health check.
+
+### Profiles and Users
+
+- `POST /api/profile` - Create a profile.
+- `GET /api/profile/:id` - Get a profile.
+- `PUT /api/profile/:id` - Update a profile.
+- `GET /api/users` - List users with optional level, goal, country, time, and exclusion filters.
+- `GET /api/matches/:userId` - Get ranked partner matches with optional filters.
+
+### Connections
+
+- `POST /api/connections` - Send a connection request.
+- `GET /api/connections/:userId` - Get incoming, outgoing, and connected relationships.
+- `PUT /api/connections/:id` - Accept or reject a pending request.
+
+### Practice
+
+- `GET /api/practice/:connectionId?userId=:userId` - Get the current practice attempt.
+- `POST /api/practice/:connectionId/start` - Start a mission or answer an incoming call.
+- `POST /api/practice/:connectionId/end` - Decline, cancel, or end the current attempt.
+
+Practice is available only for accepted connections.
+
+## 11. Practice Calling Flow
+
+1. User A starts a practice mission for an accepted connection.
+2. User B receives an incoming call notification anywhere in the application.
+3. B can answer or decline the call.
+4. The call rings for 20 seconds.
+5. Answering activates a voice-only WebRTC call using the same topic for both users.
+6. The active call ends after five minutes at most, or when either user ends it.
+7. If B does not answer, the waiting session expires.
+8. A later attempt creates a new practice session and topic.
+
+A user can have only one waiting or active practice call across all connections. Additional calls
+are rejected while the user is busy, and the blocked caller receives an unavailable response.
+Expired, cancelled, and ended sessions do not keep users busy.
+
+## 12. WebRTC & Socket.IO Architecture
+
+The server stores practice-session state in PostgreSQL and uses Socket.IO to identify users, notify
+receivers of incoming calls, broadcast session state, join practice rooms, and relay WebRTC offers,
+answers, and ICE candidates. The client maintains one identified Socket.IO connection through
+`PracticeSocketProvider`.
+
+`IncomingPracticeCall` displays calls across the application. `VoiceCall` requests microphone audio,
+creates the peer connection, exchanges signaling data, handles mute and end-call actions, and
+cleans up tracks, listeners, rooms, and peer connections. The application has no video calling.
+
+## 13. Development Notes
+
+- Authentication is intentionally out of scope. The current profile UUID is stored in browser
+  `localStorage`.
+- Matching is deterministic and calculated on the server.
+- Practice topics are generated from one server-side predefined list when a new session is created.
+- Practice sessions allow historical attempts while enforcing one current attempt per connection.
+- Run `npm run lint` from `client/` for frontend lint checks.
+- Run `npm run build` from both `client/` and `server/` before submitting changes.
+
+## 14. Current Limitations
+
+- There is no authentication, authorization, or production account lifecycle.
+- WebRTC requires microphone permission and uses the browser's default peer connection settings.
+- Cross-network calls may require TURN infrastructure, which is not configured in this project.
+- There are no automated API or browser end-to-end tests in the repository.
+- The project is a development prototype without production deployment, monitoring, or rate limiting.

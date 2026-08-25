@@ -79,6 +79,7 @@ export function ConnectedPartner() {
               <Avatar name={person.name} size={56} />
               <div>
                 <p className="text-sm font-semibold text-text">{i === 0 ? "You" : person.name}</p>
+                <p className="text-xs text-primary">{person.username}</p>
                 <p className="text-xs text-muted">{person.englishLevel}</p>
               </div>
             </div>

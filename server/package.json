@@ -8,13 +8,17 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "db:schema": "tsx src/db/runSchema.ts",
-    "db:seed": "tsx src/db/seed.ts"
+    "db:seed": "tsx src/db/seed.ts",
+    "db:practice": "tsx src/db/runPracticeSchema.ts",
+    "db:users": "tsx src/db/runUsersSchema.ts"
   },
   "dependencies": {
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "pg": "^8.23.0",
+    "socket.io": "^4.8.3",
+    "socket.io-client": "^4.8.3",
     "zod": "^4.4.3"
   },
   "devDependencies": {

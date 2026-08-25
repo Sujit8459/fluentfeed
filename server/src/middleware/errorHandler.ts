@@ -39,8 +39,12 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     return;
   }
 
-  const pgErr = err as { code?: string };
+  const pgErr = err as { code?: string; constraint?: string };
   if (pgErr?.code === "23505") {
+    if (pgErr.constraint === "uq_users_username_lower" || pgErr.constraint === "users_username_key") {
+      res.status(409).json({ error: "username_taken", message: "That username is already taken." });
+      return;
+    }
     res.status(409).json({ error: "conflict", message: "A connection between these users already exists." });
     return;
   }

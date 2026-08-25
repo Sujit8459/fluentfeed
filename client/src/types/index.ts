@@ -1,4 +1,7 @@
-export type EnglishLevel = "Beginner" | "Intermediate" | "Advanced";
+export type EnglishLevel =
+  | "Beginner"
+  | "Intermediate"
+  | "Advanced";
 
 export type LearningGoal =
   | "IELTS"
@@ -7,13 +10,21 @@ export type LearningGoal =
   | "Daily Communication"
   | "Business English";
 
-export type PracticeTime = "Morning" | "Afternoon" | "Evening" | "Night";
+export type PracticeTime =
+  | "Morning"
+  | "Afternoon"
+  | "Evening"
+  | "Night";
 
-export type ConnectionStatus = "pending" | "accepted" | "rejected";
+export type ConnectionStatus =
+  | "pending"
+  | "accepted"
+  | "rejected";
 
 export interface UserProfile {
   id: string;
   name: string;
+  username: string;
   englishLevel: EnglishLevel;
   learningGoal: LearningGoal;
   nativeLanguage: string;
@@ -24,7 +35,10 @@ export interface UserProfile {
   updatedAt: string;
 }
 
-export type ProfileInput = Omit<UserProfile, "id" | "createdAt" | "updatedAt">;
+export type ProfileInput = Omit<
+  UserProfile,
+  "id" | "createdAt" | "updatedAt"
+>;
 
 export interface MatchReason {
   label: string;
@@ -53,6 +67,27 @@ export interface PartnerFilters {
   learningGoal?: LearningGoal | "";
   country?: string;
   preferredTime?: PracticeTime | "";
+}
+
+export interface PracticeSession {
+  id: string;
+  connectionId: string;
+  topic: string;
+  status:
+    | "ready"
+    | "waiting"
+    | "active"
+    | "ended"
+    | "expired"
+    | "cancelled";
+  initiatorId: string | null;
+  senderStarted: boolean;
+  receiverStarted: boolean;
+  youStarted: boolean;
+  partnerStarted: boolean;
+  waitingExpiresAt: string | null;
+  startedAt: string | null;
+  endsAt: string | null;
 }
 
 export interface ApiError {

@@ -6,10 +6,13 @@ import { FindPartners } from "./pages/FindPartners";
 import { Connections } from "./pages/Connections";
 import { ConnectedPartner } from "./pages/ConnectedPartner";
 import { PracticeMission } from "./pages/PracticeMission";
+import { IncomingPracticeCall } from "./components/IncomingPracticeCall";
+import { PracticeSocketProvider } from "./components/PracticeSocketProvider";
 
 export default function App() {
   return (
     <div className="min-h-screen bg-bg">
+      <PracticeSocketProvider>
       <Navbar />
       <Routes>
         <Route path="/" element={<Landing />} />
@@ -19,6 +22,8 @@ export default function App() {
         <Route path="/connections/:id" element={<ConnectedPartner />} />
         <Route path="/practice/:id" element={<PracticeMission />} />
       </Routes>
+      <IncomingPracticeCall />
+      </PracticeSocketProvider>
     </div>
   );
 }

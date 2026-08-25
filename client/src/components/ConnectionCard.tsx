@@ -28,6 +28,7 @@ export function ConnectionCard({ connection, otherUser, perspective, onAccept, o
       <Avatar name={otherUser.name} size={40} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold text-text">{otherUser.name}</p>
+        <p className="truncate text-xs text-primary">{otherUser.username}</p>
         {perspective === "incoming" ? (
           <p className="text-xs text-muted">wants to practice English with you</p>
         ) : (
